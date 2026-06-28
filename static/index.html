@@ -1,0 +1,376 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>CodeVector · Product Browser</title>
+<style>
+  :root {
+    --bg: #0f1117;
+    --surface: #1a1d27;
+    --border: #2a2d3a;
+    --accent: #6c63ff;
+    --accent-light: #8b85ff;
+    --text: #e8e9f0;
+    --muted: #7a7d94;
+    --green: #22c55e;
+    --red: #ef4444;
+    --tag-bg: #252837;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Inter', system-ui, sans-serif;
+    min-height: 100vh;
+  }
+
+  /* Header */
+  header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 16px 32px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+  }
+  .logo { font-size: 18px; font-weight: 700; color: var(--accent-light); letter-spacing: -0.5px; }
+  .logo span { color: var(--text); }
+  .live-badge {
+    display: flex; align-items: center; gap: 8px;
+    font-size: 13px; color: var(--muted);
+  }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--green); animation: pulse 2s infinite; }
+  @keyframes pulse { 0%,100%{opacity:1} 50%{opacity:.4} }
+
+  /* Main layout */
+  .container { max-width: 1200px; margin: 0 auto; padding: 32px 24px; }
+
+  /* Controls */
+  .controls {
+    display: flex; gap: 12px; flex-wrap: wrap; align-items: center;
+    margin-bottom: 28px;
+  }
+  select, .btn {
+    height: 40px; border-radius: 8px; border: 1px solid var(--border);
+    font-size: 14px; cursor: pointer;
+    transition: all 0.15s;
+  }
+  select {
+    background: var(--surface); color: var(--text);
+    padding: 0 12px; min-width: 180px;
+  }
+  select:focus { outline: none; border-color: var(--accent); }
+  .btn {
+    background: var(--surface); color: var(--text);
+    padding: 0 16px; display: flex; align-items: center; gap: 6px;
+  }
+  .btn:hover { border-color: var(--accent); color: var(--accent-light); }
+  .btn.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+  .btn.primary:hover { background: var(--accent-light); }
+  .btn.danger { border-color: #ef4444; color: #ef4444; }
+  .btn.danger:hover { background: #ef444422; }
+
+  .spacer { flex: 1; }
+
+  /* Stats bar */
+  .stats {
+    display: flex; gap: 20px; flex-wrap: wrap;
+    margin-bottom: 20px; padding: 12px 16px;
+    background: var(--surface); border: 1px solid var(--border); border-radius: 10px;
+    font-size: 13px; color: var(--muted);
+  }
+  .stats b { color: var(--text); }
+
+  /* Product grid */
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 16px;
+  }
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 18px;
+    transition: border-color 0.15s, transform 0.15s;
+  }
+  .card:hover { border-color: var(--accent); transform: translateY(-2px); }
+  .card.new-flash { animation: flashIn 0.6s ease-out; }
+  @keyframes flashIn {
+    0% { border-color: var(--green); background: #22c55e10; }
+    100% { border-color: var(--border); background: var(--surface); }
+  }
+  .card-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 10px; }
+  .card-name { font-size: 15px; font-weight: 600; line-height: 1.4; color: var(--text); }
+  .card-id { font-size: 11px; color: var(--muted); margin-top: 2px; }
+  .card-category {
+    font-size: 11px; font-weight: 600; letter-spacing: 0.5px;
+    background: var(--tag-bg); color: var(--accent-light);
+    padding: 3px 8px; border-radius: 99px;
+    white-space: nowrap;
+  }
+  .card-price { font-size: 22px; font-weight: 700; color: var(--accent-light); margin: 8px 0; }
+  .card-dates { font-size: 11px; color: var(--muted); margin-top: 6px; line-height: 1.8; }
+
+  /* Pagination */
+  .pagination {
+    display: flex; justify-content: center; gap: 12px;
+    margin-top: 32px;
+  }
+
+  /* Empty / loading */
+  .empty {
+    text-align: center; padding: 80px 20px;
+    color: var(--muted); font-size: 15px;
+  }
+  .spinner {
+    width: 36px; height: 36px; border: 3px solid var(--border);
+    border-top-color: var(--accent); border-radius: 50%;
+    animation: spin 0.8s linear infinite; margin: 0 auto 16px;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Toast */
+  #toast {
+    position: fixed; bottom: 24px; right: 24px;
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: 10px; padding: 12px 18px;
+    font-size: 14px; color: var(--text);
+    transform: translateY(80px); opacity: 0;
+    transition: all 0.3s; z-index: 100;
+  }
+  #toast.show { transform: translateY(0); opacity: 1; }
+  #toast.success { border-color: var(--green); }
+
+  /* Snapshot info */
+  .snapshot-info {
+    font-size: 12px; color: var(--muted);
+    padding: 8px 12px; background: var(--surface);
+    border: 1px solid var(--border); border-radius: 8px;
+    margin-bottom: 16px;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">CodeVector <span>· Products</span></div>
+  <div class="live-badge"><div class="dot"></div> Live data</div>
+</header>
+
+<div class="container">
+
+  <div class="controls">
+    <select id="categorySelect">
+      <option value="">All Categories</option>
+    </select>
+    <button class="btn primary" onclick="resetAndLoad()">🔍 Apply Filter</button>
+    <div class="spacer"></div>
+    <button class="btn danger" onclick="simulateInsert()" title="Insert new products to test stable pagination">
+      ⚡ Simulate Live Inserts
+    </button>
+    <button class="btn" onclick="resetAndLoad()">↺ New Session</button>
+  </div>
+
+  <div id="snapshotInfo" class="snapshot-info" style="display:none"></div>
+
+  <div class="stats" id="stats" style="display:none">
+    <span>Page <b id="statPage">1</b></span>
+    <span>Showing <b id="statCount">0</b> products</span>
+    <span>Total browsed <b id="statTotal">0</b></span>
+    <span>Category: <b id="statCategory">All</b></span>
+  </div>
+
+  <div id="grid" class="grid"></div>
+  <div id="loading" class="empty" style="display:none">
+    <div class="spinner"></div>Loading products...
+  </div>
+  <div id="empty" class="empty" style="display:none">No products found for this filter.</div>
+
+  <div class="pagination" id="pagination"></div>
+</div>
+
+<div id="toast"></div>
+
+<script>
+  // ---- Config ----
+  // In production this is same origin; locally set to your backend URL
+  const API = window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1'
+    ? 'http://localhost:8000'
+    : '';  // same origin on Render
+
+  let cursorStack = [];   // stack of cursors: cursorStack[n] = cursor to reach page n+1
+  let currentPage = 1;
+  let currentCategory = '';
+  let snapshotTime = null;
+  let totalBrowsed = 0;
+
+  // ---- Init ----
+  async function init() {
+    await loadCategories();
+    await loadProducts();
+  }
+
+  async function loadCategories() {
+    const res = await fetch(`${API}/categories`);
+    const data = await res.json();
+    const sel = document.getElementById('categorySelect');
+    data.categories.forEach(cat => {
+      const opt = document.createElement('option');
+      opt.value = cat; opt.textContent = cat;
+      sel.appendChild(opt);
+    });
+  }
+
+  async function resetAndLoad() {
+    cursorStack = [];
+    currentPage = 1;
+    snapshotTime = null;
+    totalBrowsed = 0;
+    currentCategory = document.getElementById('categorySelect').value;
+    await loadProducts();
+  }
+
+  async function loadProducts(cursor = null) {
+    document.getElementById('loading').style.display = 'block';
+    document.getElementById('grid').innerHTML = '';
+    document.getElementById('empty').style.display = 'none';
+    document.getElementById('pagination').innerHTML = '';
+
+    const params = new URLSearchParams({ limit: 20 });
+    if (currentCategory) params.set('category', currentCategory);
+    if (cursor) params.set('cursor', cursor);
+
+    try {
+      const res = await fetch(`${API}/products?${params}`);
+      if (!res.ok) throw new Error(await res.text());
+      const data = await res.json();
+
+      document.getElementById('loading').style.display = 'none';
+
+      if (data.products.length === 0) {
+        document.getElementById('empty').style.display = 'block';
+        return;
+      }
+
+      // Snapshot info (shown on first load)
+      if (!snapshotTime) {
+        snapshotTime = data.snapshot_time;
+        const info = document.getElementById('snapshotInfo');
+        info.style.display = 'block';
+        info.textContent = `📸 Browsing session anchored at ${new Date(snapshotTime).toLocaleTimeString()}. New products inserted after this moment won't appear until you start a new session — guaranteeing stable pages.`;
+      }
+
+      totalBrowsed += data.products.length;
+      renderGrid(data.products);
+      renderStats(data);
+      renderPagination(data);
+
+    } catch (e) {
+      document.getElementById('loading').style.display = 'none';
+      showToast('Error: ' + e.message, false);
+    }
+  }
+
+  function renderGrid(products) {
+    const grid = document.getElementById('grid');
+    products.forEach(p => {
+      const card = document.createElement('div');
+      card.className = 'card';
+      const created = new Date(p.created_at).toLocaleDateString('en-IN', { day:'2-digit', month:'short', year:'numeric' });
+      const updated = new Date(p.updated_at).toLocaleDateString('en-IN', { day:'2-digit', month:'short', year:'numeric' });
+      card.innerHTML = `
+        <div class="card-header">
+          <div>
+            <div class="card-name">${escHtml(p.name)}</div>
+            <div class="card-id">#${p.id}</div>
+          </div>
+          <span class="card-category">${escHtml(p.category)}</span>
+        </div>
+        <div class="card-price">₹${p.price.toLocaleString('en-IN', {minimumFractionDigits:2})}</div>
+        <div class="card-dates">
+          Created &nbsp;${created}<br>
+          Updated ${updated}
+        </div>
+      `;
+      grid.appendChild(card);
+    });
+  }
+
+  function renderStats(data) {
+    const stats = document.getElementById('stats');
+    stats.style.display = 'flex';
+    document.getElementById('statPage').textContent = currentPage;
+    document.getElementById('statCount').textContent = data.count;
+    document.getElementById('statTotal').textContent = totalBrowsed;
+    document.getElementById('statCategory').textContent = currentCategory || 'All';
+  }
+
+  function renderPagination(data) {
+    const div = document.getElementById('pagination');
+    div.innerHTML = '';
+
+    // Prev button
+    if (currentPage > 1) {
+      const btn = document.createElement('button');
+      btn.className = 'btn';
+      btn.textContent = '← Previous';
+      btn.onclick = () => {
+        cursorStack.pop(); // remove current page cursor
+        currentPage--;
+        totalBrowsed -= 20; // rough
+        const prevCursor = cursorStack.length > 0 ? cursorStack[cursorStack.length - 1] : null;
+        loadProducts(prevCursor);
+      };
+      div.appendChild(btn);
+    }
+
+    // Next button
+    if (data.has_next && data.next_cursor) {
+      const btn = document.createElement('button');
+      btn.className = 'btn primary';
+      btn.textContent = 'Next →';
+      btn.onclick = () => {
+        cursorStack.push(data.next_cursor);
+        currentPage++;
+        loadProducts(data.next_cursor);
+      };
+      div.appendChild(btn);
+    }
+  }
+
+  async function simulateInsert() {
+    const btn = event.target;
+    btn.disabled = true;
+    btn.textContent = 'Inserting...';
+    try {
+      const res = await fetch(`${API}/products/simulate-insert?count=50`, { method: 'POST' });
+      const data = await res.json();
+      showToast(`✅ ${data.message}`, true);
+    } catch (e) {
+      showToast('Insert failed: ' + e.message, false);
+    } finally {
+      btn.disabled = false;
+      btn.textContent = '⚡ Simulate Live Inserts';
+    }
+  }
+
+  function showToast(msg, success = true) {
+    const t = document.getElementById('toast');
+    t.textContent = msg;
+    t.className = 'show' + (success ? ' success' : '');
+    setTimeout(() => t.className = '', 3500);
+  }
+
+  function escHtml(s) {
+    return s.replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+  }
+
+  init();
+</script>
+</body>
+</html>
